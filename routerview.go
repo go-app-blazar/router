@@ -1,10 +1,6 @@
 package router
 
 import (
-	"context"
-	"fmt"
-	"log/slog"
-
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 )
 
@@ -13,7 +9,10 @@ import (
 //
 // Instead of implementing this interface, a component should embed `RouterViewComponent`.
 type RouterViewInterface interface {
+	// RouterView returns the view that should be rendered in the router view.
 	RouterView() app.Composer
+
+	// SetRouterView is used by the router to set the component that will be returned by `RouterView`.
 	SetRouterView(app.Composer)
 }
 
@@ -27,7 +26,6 @@ type RouterViewComponent struct {
 }
 
 var _ RouterViewInterface = (*RouterViewComponent)(nil)
-var _ app.Updater = (*RouterViewComponent)(nil)
 
 // RouterView returns the router view comonent.  Put this where you want the route component
 // to be rendered.
@@ -42,10 +40,4 @@ func (v *RouterViewComponent) RouterView() app.Composer {
 // This should not be called by anything but the router.
 func (v *RouterViewComponent) SetRouterView(component app.Composer) {
 	v.IRouterViewComponent = component
-}
-
-func (v *RouterViewComponent) OnUpdate(ctx app.Context) {
-	if debugRouterView {
-		slog.DebugContext(context.TODO(), "RouterViewComponent: Update.", "component", fmt.Sprintf("%T", v.IRouterViewComponent))
-	}
 }

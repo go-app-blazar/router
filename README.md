@@ -54,7 +54,7 @@ func (c *CenterLayout) Render() app.UI {
 	return app.Div().
 		Class("center-layout").
 		Body(
-			c.RouterViewComponent.RouterView(),
+			c.RouterView(),
 		)
 }
 ```
