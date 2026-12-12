@@ -126,6 +126,15 @@ func composeRoute(ctx context.Context, fs ...func() app.Composer) app.Composer {
 
 			v.SetRouterView(output)
 			output = component
+		case Layout:
+			if debugRegister {
+				slog.DebugContext(ctx, "composeRoute: component is a Composer.", "component", fmt.Sprintf("%T", component))
+			}
+
+			output = &routerLayout{
+				IRouterComposer: v,
+				IRouterView:     output,
+			}
 		default:
 			if debugRegister {
 				slog.DebugContext(ctx, "composeRoute: component is a default case.", "component", fmt.Sprintf("%T", component))
