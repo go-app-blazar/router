@@ -114,15 +114,34 @@ func composeRoute(ctx context.Context, fs ...func() app.Composer) app.Composer {
 		if debugRegister {
 			slog.DebugContext(ctx, "composeRoute: Created component", "type", fmt.Sprintf("%T", component))
 		}
-		if component != nil {
-			if hasRouterView, ok := component.(RouterViewInterface); ok {
-				if debugRegister {
-					slog.DebugContext(ctx, "composeRoute: component is a RouterViewInterface.", "component", fmt.Sprintf("%T", component))
-				}
-				hasRouterView.SetRouterView(output)
-			}
+		if component == nil {
+			continue
 		}
-		output = component
+
+		switch v := component.(type) {
+		case RouterViewInterface:
+			if debugRegister {
+				slog.DebugContext(ctx, "composeRoute: component is a RouterViewInterface.", "component", fmt.Sprintf("%T", component))
+			}
+
+			v.SetRouterView(output)
+			output = component
+		case Layout:
+			if debugRegister {
+				slog.DebugContext(ctx, "composeRoute: component is a Composer.", "component", fmt.Sprintf("%T", component))
+			}
+
+			output = &routerLayout{
+				IRouterComposer: v,
+				IRouterView:     output,
+			}
+		default:
+			if debugRegister {
+				slog.DebugContext(ctx, "composeRoute: component is a default case.", "component", fmt.Sprintf("%T", component))
+			}
+
+			output = component
+		}
 	}
 	return output
 }
