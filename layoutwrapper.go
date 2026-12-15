@@ -19,8 +19,9 @@ type layoutWrapper struct {
 	Components             []func() app.Composer
 	Meta                   map[string]string // TODO: Consider using `any` and having wrapper functions to get the values.
 	Route                  route.Route
-	RouteVariables         map[string]string
 	PathVariablesFunctions []func(ctx app.Context, variables map[string]string)
+
+	routeVariables map[string]string
 }
 
 var _ app.Composer = (*layoutWrapper)(nil)
@@ -51,19 +52,19 @@ func (c *layoutWrapper) OnNav(ctx app.Context) {
 		return
 	}
 
-	c.RouteVariables = variables
+	c.routeVariables = variables
 
 	for _, f := range c.PathVariablesFunctions {
 		if f == nil {
 			continue
 		}
-		f(ctx, c.RouteVariables)
+		f(ctx, c.routeVariables)
 	}
 
 	activeRoute := ActiveRoute{
 		Path:      ctx.Page().URL().Path,
 		Meta:      c.Meta,
-		Variables: c.RouteVariables,
+		Variables: c.routeVariables,
 	}
 	if debugLayoutWrapper {
 		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav: Setting active route.", "activeRoute", activeRoute)
@@ -99,10 +100,8 @@ func (c *layoutWrapper) Render() app.UI {
 // composeLayout creates an app.Composer that ultimately is the *last* component in the chain of functions,
 // but each previous one was used as the router view for the next one.
 func composeLayout(content app.Composer, layoutFunctions ...func() Layout) app.Composer {
-	slices.Reverse(layoutFunctions)
-
 	var nextLayoutView app.Composer = content
-	for _, f := range layoutFunctions {
+	for _, f := range slices.Backward(layoutFunctions) {
 		if f == nil {
 			continue
 		}
@@ -127,9 +126,7 @@ func composeLayout(content app.Composer, layoutFunctions ...func() Layout) app.C
 
 // composeComponent creates an app.Composer that is the *first* component in the chain of functions.
 func composeComponent(composerFunctions ...func() app.Composer) app.Composer {
-	slices.Reverse(composerFunctions)
-
-	for _, f := range composerFunctions {
+	for _, f := range slices.Backward(composerFunctions) {
 		if f == nil {
 			continue
 		}
