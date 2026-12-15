@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/go-app-blazar/router/route"
@@ -18,6 +17,7 @@ import (
 type Route struct {
 	Path          string                                             // The path of the route.  This may optionally start with "/", and variables are of the form ":variable_name".
 	PathVariables func(ctx app.Context, variables map[string]string) // A function that will be called with the current path variables; additional work can be done to set others.
+	Layout        func() Layout                                      // A function that will be called to create the layout for the route.  If nil, then the parent layout will be used (if any).
 	Component     func() app.Composer                                // A function that will be called to create the component for the route.
 	Meta          map[string]string                                  // Metadata for the route.
 	Children      []Route                                            // Children routes (if any).
@@ -27,6 +27,7 @@ type Route struct {
 type internalRoute struct {
 	Path                   string
 	PathVariablesFunctions []func(ctx app.Context, variables map[string]string)
+	LayoutFunctions        []func() Layout
 	ComponentFunctions     []func() app.Composer
 	Meta                   map[string]string
 }
@@ -68,20 +69,17 @@ func Register(ctx context.Context, routes ...Route) error {
 				if debugRegister {
 					slog.DebugContext(ctx, "Register: func(): creating component for route.", "route", route)
 				}
-				routeComponent := composeRoute(ctx, r.ComponentFunctions...)
-				if debugRegister {
-					slog.DebugContext(ctx, "Register: func()", "routeComponent", routeComponent, "type", fmt.Sprintf("%T", routeComponent))
-				}
 
-				wrapper := LayoutWrapper{
-					LayoutComponent:        routeComponent,
+				wrapper := layoutWrapper{
+					Layouts:                r.LayoutFunctions,
+					Components:             r.ComponentFunctions,
 					Meta:                   r.Meta,
 					Route:                  *route,
 					PathVariablesFunctions: r.PathVariablesFunctions,
 				}
 
 				if debugRegister {
-					slog.DebugContext(ctx, "Register: func()", "wrapper", fmt.Sprintf("%p", &wrapper), "LayoutComponent", fmt.Sprintf("%T", wrapper.LayoutComponent), "LayoutComponentPointer", fmt.Sprintf("%p", wrapper.LayoutComponent))
+					slog.DebugContext(ctx, "Register: func()", "wrapper", fmt.Sprintf("%p", &wrapper), "Layouts", len(wrapper.Layouts), "Components", len(wrapper.Components))
 				}
 				return &wrapper
 			},
@@ -93,50 +91,6 @@ func Register(ctx context.Context, routes ...Route) error {
 	return nil
 }
 
-func composeRoute(ctx context.Context, fs ...func() app.Composer) app.Composer {
-	goodFunctions := []func() app.Composer{}
-	for _, f := range fs {
-		if f == nil {
-			continue
-		}
-		goodFunctions = append(goodFunctions, f)
-	}
-
-	if len(goodFunctions) == 0 {
-		return nil
-	}
-
-	slices.Reverse(goodFunctions)
-
-	var output app.Composer
-	for _, f := range goodFunctions {
-		component := f()
-		if debugRegister {
-			slog.DebugContext(ctx, "composeRoute: Created component", "type", fmt.Sprintf("%T", component))
-		}
-		if component == nil {
-			continue
-		}
-
-		switch v := component.(type) {
-		case RouterViewInterface:
-			if debugRegister {
-				slog.DebugContext(ctx, "composeRoute: component is a RouterViewInterface.", "component", fmt.Sprintf("%T", component))
-			}
-
-			v.SetRouterView(output)
-			output = component
-		default:
-			if debugRegister {
-				slog.DebugContext(ctx, "composeRoute: component is a default case.", "component", fmt.Sprintf("%T", component))
-			}
-
-			output = component
-		}
-	}
-	return output
-}
-
 // flattenRoutes flattens a list of potentially nested routes.
 func flattenRoutes(ctx context.Context, parentRoute internalRoute, routes ...Route) ([]internalRoute, error) {
 	var output []internalRoute
@@ -145,6 +99,7 @@ func flattenRoutes(ctx context.Context, parentRoute internalRoute, routes ...Rou
 		newPath := "/" + strings.TrimLeft(strings.TrimRight(route.Path, "/"), "/")
 		newRoute := internalRoute{
 			Path:               strings.TrimRight(parentRoute.Path, "/"),
+			LayoutFunctions:    []func() Layout{},
 			ComponentFunctions: []func() app.Composer{},
 			Meta:               map[string]string{},
 		}
@@ -155,11 +110,17 @@ func flattenRoutes(ctx context.Context, parentRoute internalRoute, routes ...Rou
 			newRoute.Path = strings.TrimRight(newRoute.Path, "/")
 		}
 		newRoute.ComponentFunctions = append(newRoute.ComponentFunctions, parentRoute.ComponentFunctions...)
+		newRoute.LayoutFunctions = append(newRoute.LayoutFunctions, parentRoute.LayoutFunctions...)
 		newRoute.PathVariablesFunctions = append(newRoute.PathVariablesFunctions, parentRoute.PathVariablesFunctions...)
 		for key, value := range parentRoute.Meta {
 			newRoute.Meta[key] = value
 		}
-		newRoute.ComponentFunctions = append(newRoute.ComponentFunctions, route.Component)
+		if route.Layout != nil {
+			newRoute.LayoutFunctions = append(newRoute.LayoutFunctions, route.Layout)
+		}
+		if route.Component != nil {
+			newRoute.ComponentFunctions = append(newRoute.ComponentFunctions, route.Component)
+		}
 		newRoute.PathVariablesFunctions = append(newRoute.PathVariablesFunctions, route.PathVariables)
 		for key, value := range route.Meta {
 			newRoute.Meta[key] = value

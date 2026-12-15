@@ -4,42 +4,46 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/go-app-blazar/router/route"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
 )
 
-// LayoutWrapper is a wrapper around the desired component that handles top-level events to ensure that the component is properly updated.
-type LayoutWrapper struct {
+// layoutWrapper is a wrapper around the desired component that handles top-level events to ensure that the component is properly updated.
+type layoutWrapper struct {
 	app.Compo
 
 	// These need to be public so that the component is properly re-rendered.
-	LayoutComponent        app.Composer
+	Layouts                []func() Layout
+	Components             []func() app.Composer
 	Meta                   map[string]string // TODO: Consider using `any` and having wrapper functions to get the values.
 	Route                  route.Route
 	RouteVariables         map[string]string
 	PathVariablesFunctions []func(ctx app.Context, variables map[string]string)
 }
 
+var _ app.Composer = (*layoutWrapper)(nil)
+var _ app.Mounter = (*layoutWrapper)(nil) // TODO: Remove this if we don't need it.
+var _ app.Navigator = (*layoutWrapper)(nil)
+var _ app.Updater = (*layoutWrapper)(nil) // TODO: Remove this if we don't need it.
+
 // TODO: REMOVE THIS IF WE DON'T NEED IT
-func (c *LayoutWrapper) OnMount(ctx app.Context) {
+func (c *layoutWrapper) OnMount(ctx app.Context) {
 	if debugLayoutWrapper {
-		slog.DebugContext(ctx.Context, "LayoutWrapper: OnMount", "url", ctx.Page().URL())
+		slog.DebugContext(ctx.Context, "LayoutWrapper: OnMount", "route", c.Route, "url", ctx.Page().URL())
 	}
 }
 
-func (c *LayoutWrapper) OnNav(ctx app.Context) {
+func (c *layoutWrapper) OnNav(ctx app.Context) {
 	if debugLayoutWrapper {
-		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "url", ctx.Page().URL())
-		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "self", fmt.Sprintf("%p", c), "LayoutComponent", fmt.Sprintf("%T", c.LayoutComponent), "LayoutComponentPointer", fmt.Sprintf("%p", c.LayoutComponent))
+		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "route", c.Route, "url", ctx.Page().URL())
+		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "self", fmt.Sprintf("%p", c), "Layouts", len(c.Layouts), "Components", len(c.Components))
 	}
 
 	matched, variables := c.Route.Match(ctx.Page().URL().Path)
-
 	if debugLayoutWrapper {
-		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "matched", matched)
-		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "variables", variables)
-		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "Component", fmt.Sprintf("%T", c.LayoutComponent))
+		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "route", c.Route, "matched", matched, "variables", variables)
 	}
 
 	if !matched {
@@ -68,19 +72,81 @@ func (c *LayoutWrapper) OnNav(ctx app.Context) {
 }
 
 // TODO: REMOVE THIS IF WE DON'T NEED IT
-func (c *LayoutWrapper) OnUpdate(ctx app.Context) {
+func (c *layoutWrapper) OnUpdate(ctx app.Context) {
 	if debugLayoutWrapper {
 		slog.DebugContext(ctx.Context, "LayoutWrapper: OnUpdate", "url", ctx.Page().URL())
 	}
 }
 
-// TODO: It looks like we want to leverage OnMount (first time) and OnUpdate (subsequent times) to tell our components that something has changed.
-// TODO: Or, consider adding a public Route property to the pages that need routes so that this info can automatically do what it needs to.
-
-func (c *LayoutWrapper) Render() app.UI {
+func (c *layoutWrapper) Render() app.UI {
 	if debugLayoutWrapper {
 		slog.DebugContext(context.TODO(), "LayoutWrapper: Render")
 	}
 
-	return c.LayoutComponent
+	routeComponent := composeComponent(c.Components...)
+	if debugRegister {
+		slog.DebugContext(context.TODO(), "LayoutWrapper: Render: Created component.", "routeComponent", routeComponent, "type", fmt.Sprintf("%T", routeComponent))
+	}
+
+	routeLayout := composeLayout(routeComponent, c.Layouts...)
+	if debugRegister {
+		slog.DebugContext(context.TODO(), "LayoutWrapper: Render: Created layout.", "routeLayout", routeLayout, "type", fmt.Sprintf("%T", routeLayout))
+	}
+
+	return routeLayout
+}
+
+// composeLayout creates an app.Composer that ultimately is the *last* component in the chain of functions,
+// but each previous one was used as the router view for the next one.
+func composeLayout(content app.Composer, layoutFunctions ...func() Layout) app.Composer {
+	slices.Reverse(layoutFunctions)
+
+	var nextLayoutView app.Composer = content
+	for _, f := range layoutFunctions {
+		if f == nil {
+			continue
+		}
+
+		layout := f()
+		if debugRegister {
+			slog.DebugContext(context.TODO(), "composeRoute: Created layout", "type", fmt.Sprintf("%T", layout))
+		}
+
+		if layout == nil {
+			if debugRegister {
+				slog.DebugContext(context.TODO(), "composeRoute: Layout was nil.")
+			}
+			return nextLayoutView // Return the current layout so far.
+		}
+
+		layout.SetLayoutView(nextLayoutView)
+		nextLayoutView = layout
+	}
+	return nextLayoutView
+}
+
+// composeComponent creates an app.Composer that is the *first* component in the chain of functions.
+func composeComponent(composerFunctions ...func() app.Composer) app.Composer {
+	slices.Reverse(composerFunctions)
+
+	for _, f := range composerFunctions {
+		if f == nil {
+			continue
+		}
+
+		component := f()
+		if debugRegister {
+			slog.DebugContext(context.TODO(), "composeRoute: Created component", "type", fmt.Sprintf("%T", component))
+		}
+
+		if component == nil {
+			if debugRegister {
+				slog.DebugContext(context.TODO(), "composeRoute: Component was nil.")
+			}
+			return nil
+		}
+
+		return component
+	}
+	return nil // TODO: Return a placeholder component with instructions on how to use it.
 }
