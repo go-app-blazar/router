@@ -12,7 +12,7 @@ Register your routes with `router.Register` instead of using go-app's `RegisterR
 router.Register(ctx,
 	router.Route{
 		Path: "/",
-		Component: func() app.Composer {
+		Layout: func() router.Layout {
 			return &layout.CenterLayout{}
 		},
 		Meta: map[string]string{
@@ -36,25 +36,27 @@ router.Register(ctx,
 )
 ```
 
-If a parent route's `Component` function returns a component that implements `router.RouterViewInterface`, then that component will be instantiated and `SetRouterView` will be called with the child component (and so on).
+All of a route's parent `Layout` functions will be called to construct a composed layout, and `SetLayoutView` will be called with the result from `Component`.
 
-A component that implements `router.RouterViewInterface` should embed `router.RouterViewComponent` and include `RouterViewComponent.RouterView()` somewhere in its `Render` function.
+To break the ancestral `Layout` chain, you can have a `Layout` function that simply returns nil.
+
+A layout that implements `router.Layout` should embed `router.LayoutComponent` and include `LayoutComponent.LayoutView()` somewhere in its `Render` function.
 
 For example:
 
 ```
 type CenterLayout struct {
 	app.Compo
-	router.RouterViewComponent
+	router.LayoutComponent
 }
 
-var _ router.RouterViewInterface = (*CenterLayout)(nil)
+var _ router.Layout = (*CenterLayout)(nil)
 
 func (c *CenterLayout) Render() app.UI {
 	return app.Div().
 		Class("center-layout").
 		Body(
-			c.RouterView(),
+			c.LayoutView(),
 		)
 }
 ```
