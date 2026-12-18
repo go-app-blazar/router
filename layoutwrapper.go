@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/go-app-blazar/router/route"
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -42,13 +43,21 @@ func (c *layoutWrapper) OnNav(ctx app.Context) {
 		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "self", fmt.Sprintf("%p", c), "Layouts", len(c.Layouts), "Components", len(c.Components))
 	}
 
-	matched, variables := c.Route.Match(ctx.Page().URL().Path)
+	currentPath := ctx.Page().URL().Path
+	if strings.Contains(c.Route.String(), "#") {
+		fragment := ctx.Page().URL().Fragment
+		if fragment != "" {
+			currentPath += "#" + fragment
+		}
+	}
+
+	matched, variables := c.Route.Match(currentPath)
 	if debugLayoutWrapper {
 		slog.DebugContext(ctx.Context, "LayoutWrapper: OnNav", "route", c.Route, "matched", matched, "variables", variables)
 	}
 
 	if !matched {
-		slog.WarnContext(ctx.Context, "LayoutWrapper: OnNav: Could not match route somehow.", "route", c.Route, "path", ctx.Page().URL().Path)
+		slog.WarnContext(ctx.Context, "LayoutWrapper: OnNav: Could not match route somehow.", "route", c.Route, "path", currentPath)
 		return
 	}
 
@@ -62,7 +71,7 @@ func (c *layoutWrapper) OnNav(ctx app.Context) {
 	}
 
 	activeRoute := ActiveRoute{
-		Path:      ctx.Page().URL().Path,
+		Path:      currentPath,
 		Meta:      c.Meta,
 		Variables: c.routeVariables,
 	}
@@ -85,12 +94,12 @@ func (c *layoutWrapper) Render() app.UI {
 	}
 
 	routeComponent := composeComponent(c.Components...)
-	if debugRegister {
+	if debugLayoutWrapper {
 		slog.DebugContext(context.TODO(), "LayoutWrapper: Render: Created component.", "routeComponent", routeComponent, "type", fmt.Sprintf("%T", routeComponent))
 	}
 
 	routeLayout := composeLayout(routeComponent, c.Layouts...)
-	if debugRegister {
+	if debugLayoutWrapper {
 		slog.DebugContext(context.TODO(), "LayoutWrapper: Render: Created layout.", "routeLayout", routeLayout, "type", fmt.Sprintf("%T", routeLayout))
 	}
 
@@ -107,12 +116,12 @@ func composeLayout(content app.Composer, layoutFunctions ...func() Layout) app.C
 		}
 
 		layout := f()
-		if debugRegister {
+		if debugLayoutWrapper {
 			slog.DebugContext(context.TODO(), "composeRoute: Created layout", "type", fmt.Sprintf("%T", layout))
 		}
 
 		if layout == nil {
-			if debugRegister {
+			if debugLayoutWrapper {
 				slog.DebugContext(context.TODO(), "composeRoute: Layout was nil.")
 			}
 			return nextLayoutView // Return the current layout so far.
@@ -132,12 +141,12 @@ func composeComponent(composerFunctions ...func() app.Composer) app.Composer {
 		}
 
 		component := f()
-		if debugRegister {
+		if debugLayoutWrapper {
 			slog.DebugContext(context.TODO(), "composeRoute: Created component", "type", fmt.Sprintf("%T", component))
 		}
 
 		if component == nil {
-			if debugRegister {
+			if debugLayoutWrapper {
 				slog.DebugContext(context.TODO(), "composeRoute: Component was nil.")
 			}
 			return nil
