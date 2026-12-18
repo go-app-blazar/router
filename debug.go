@@ -1,32 +1,61 @@
 package router
 
-// Debug toggles debug logging for this package.
-func Debug(debug bool) {
-	debugLayoutWrapper = debug
-	debugRegister = debug
-	debugRouterView = debug
-}
+import (
+	"fmt"
+	"strings"
+)
 
-// debugLayoutWrapper toggles debug logging for LayoutWrapper.
-var debugLayoutWrapper = false
+const (
+	DebugAll           = "all"    // Overall debugging for everything.
+	DebugRouter        = "router" // Debugging for this package.
+	DebugLayoutWrapper = "router.layoutwrapper"
+	DebugRegister      = "router.register"
+	DebugRouterView    = "router.routerview"
+)
 
-// DebugLayoutWrapper toggles debug logging for LayoutWrapper.
-func DebugLayoutWrapper(debug bool) {
-	debugLayoutWrapper = debug
-}
+var (
+	debugLayoutWrapper = false // debugLayoutWrapper toggles debug logging for LayoutWrapper.
+	debugRegister      = false // debugRegister toggles debug logging for Register.
+	debugRouterView    = false // debugRouterView toggles debug logging for RouterView.
+)
 
-// debugRegister toggles debug logging for Register.
-var debugRegister = false
+func Debug(value string) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return
+	}
 
-// DebugRegister toggles debug logging for Register.
-func DebugRegister(debug bool) {
-	debugRegister = debug
-}
+	parts := strings.Split(value, ",")
+	for _, part := range parts {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
 
-// debugRouterView toggles debug logging for RouterView.
-var debugRouterView = false
+		// Assume that we're debugging.
+		debug := true
 
-// DebugRouterView toggles debug logging for RouterView.
-func DebugRouterView(debug bool) {
-	debugRouterView = debug
+		if strings.HasPrefix(part, "-") {
+			debug = false
+			part = strings.TrimPrefix(part, "-")
+		} else if strings.HasPrefix(part, "+") {
+			debug = true
+			part = strings.TrimPrefix(part, "+")
+		}
+
+		fmt.Printf("router.init: %s = %t\n", part, debug)
+
+		switch part {
+		case DebugAll, DebugRouter:
+			debugLayoutWrapper = debug
+			debugRegister = debug
+			debugRouterView = debug
+		case DebugLayoutWrapper:
+			debugLayoutWrapper = debug
+		case DebugRegister:
+			debugRegister = debug
+		case DebugRouterView:
+			debugRouterView = debug
+		}
+	}
 }

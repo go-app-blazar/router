@@ -55,12 +55,12 @@ func Register(ctx context.Context, routes ...Route) error {
 		if err != nil {
 			return fmt.Errorf("could not parse route %q: %w", r.Path, err)
 		}
-		if debugRegister {
-			slog.DebugContext(ctx, "Registering route.", "path", r.Path)
-		}
 		compiledRegexp, err := regexp.Compile(route.Regexp())
 		if err != nil {
 			return fmt.Errorf("could not compile route %q: %w", r.Path, err)
+		}
+		if debugRegister {
+			slog.DebugContext(ctx, "Registering route.", "path", r.Path, "compiledRegexp", compiledRegexp.String())
 		}
 		newRegisteredRoute := registeredRoute{
 			Path:   r.Path,

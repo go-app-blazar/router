@@ -60,3 +60,6 @@ func (c *CenterLayout) Render() app.UI {
 		)
 }
 ```
+
+# Environment Variables
+* `BLAZAR_DEBUG`; comma-separated list of values, with optional `+` or `-` prefix.  See the `Debug` constants for possible values.

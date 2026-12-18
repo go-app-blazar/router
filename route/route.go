@@ -2,6 +2,7 @@ package route
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -76,7 +77,7 @@ func (r Route) Regexp() string {
 		if variableName := r.pathPartsIndexToVariableMap[i]; variableName != "" {
 			output += "([^/]+)"
 		} else {
-			output += part
+			output += regexp.QuoteMeta(part)
 		}
 	}
 	output += "$"
