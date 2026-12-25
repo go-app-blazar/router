@@ -133,14 +133,23 @@ func flattenRoutes(ctx context.Context, parentRoute internalRoute, routes ...Rou
 			}
 		*/
 
-		if len(route.Children) == 0 {
-			output = append(output, newRoute)
-			continue
-		}
-
 		flatRoutes, err := flattenRoutes(ctx, newRoute, route.Children...)
 		if err != nil {
 			return nil, err
+		}
+		// If this route has a component to render, then make sure that we add it.
+		// If it was already added via one of the children, then don't worry about it.
+		if route.Component != nil {
+			thisRouteFound := false
+			for _, route := range flatRoutes {
+				if route.Path == parentRoute.Path {
+					thisRouteFound = true
+					break
+				}
+			}
+			if !thisRouteFound {
+				output = append(output, newRoute)
+			}
 		}
 		output = append(output, flatRoutes...)
 	}
