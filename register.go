@@ -34,10 +34,11 @@ type internalRoute struct {
 
 // registeredRoute is a route that is has been registered with the router.
 type registeredRoute struct {
-	Path      string              // The path of the route.
-	Regexp    *regexp.Regexp      // The compiled regular expression for the route.
-	Component func() app.Composer // The function that will be called to create the component for the route.
-	Meta      map[string]string   // The metadata for the route.
+	Path        string              // The path of the route.
+	Regexp      *regexp.Regexp      // The compiled regular expression for the route.
+	Component   func() app.Composer // The function that will be called to create the component for the route.
+	Meta        map[string]string   // The metadata for the route.
+	ParsedRoute route.Route         // The parsed route.
 }
 
 // registeredRoutes is the global list of registered routes.
@@ -51,11 +52,11 @@ func Register(ctx context.Context, routes ...Route) error {
 	}
 
 	for _, r := range flatRoutes {
-		route, err := route.Parse(r.Path)
+		parsedRoute, err := route.Parse(r.Path)
 		if err != nil {
 			return fmt.Errorf("could not parse route %q: %w", r.Path, err)
 		}
-		compiledRegexp, err := regexp.Compile(route.Regexp())
+		compiledRegexp, err := regexp.Compile(parsedRoute.Regexp())
 		if err != nil {
 			return fmt.Errorf("could not compile route %q: %w", r.Path, err)
 		}
@@ -67,14 +68,14 @@ func Register(ctx context.Context, routes ...Route) error {
 			Regexp: compiledRegexp,
 			Component: func() app.Composer {
 				if debugRegister {
-					slog.DebugContext(ctx, "Register: func(): creating component for route.", "route", route)
+					slog.DebugContext(ctx, "Register: func(): creating component for route.", "parsedRoute", parsedRoute)
 				}
 
 				wrapper := layoutWrapper{
 					Layouts:                r.LayoutFunctions,
 					Components:             r.ComponentFunctions,
 					Meta:                   r.Meta,
-					Route:                  *route,
+					Route:                  *parsedRoute,
 					PathVariablesFunctions: r.PathVariablesFunctions,
 				}
 
@@ -83,10 +84,11 @@ func Register(ctx context.Context, routes ...Route) error {
 				}
 				return &wrapper
 			},
-			Meta: r.Meta,
+			Meta:        r.Meta,
+			ParsedRoute: *parsedRoute,
 		}
 		registeredRoutes = append(registeredRoutes, newRegisteredRoute)
-		app.RouteWithRegexp(route.Regexp(), newRegisteredRoute.Component)
+		app.RouteWithRegexp(parsedRoute.Regexp(), newRegisteredRoute.Component)
 	}
 	return nil
 }
