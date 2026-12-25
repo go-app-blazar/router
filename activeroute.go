@@ -1,6 +1,7 @@
 package router
 
 import (
+	"os"
 	"strings"
 
 	"github.com/maxence-charriere/go-app/v11/pkg/app"
@@ -29,6 +30,25 @@ func (a ActiveRoute) ReadVariable(name string, value *string) bool {
 	return true
 }
 
+// InterpolateVariables interpolates the variables in the input string using the route's variables.
+//
+// These can be of the form ${variable} or $variable.
+func (a ActiveRoute) InterpolateVariables(input string) string {
+	return interpolateVariables(input, a.Variables)
+}
+
+// interpolateVariables interpolates the variables in the input string using the provided variables.
+//
+// These can be of the form ${variable} or $variable.
+func interpolateVariables(input string, variables map[string]string) string {
+	if variables == nil {
+		return input
+	}
+	return os.Expand(input, func(name string) string {
+		return variables[name]
+	})
+}
+
 // GetActiveRoute gets the active route from the context.
 func GetActiveRoute(ctx app.Context) ActiveRoute {
 	var activeRoute ActiveRoute
@@ -42,10 +62,14 @@ func GetActiveRoute(ctx app.Context) ActiveRoute {
 func GetRoute(ctx app.Context, path string) *ActiveRoute {
 	for _, route := range registeredRoutes {
 		if route.Regexp.MatchString(path) {
+			matched, variables := route.ParsedRoute.Match(path)
+			if !matched {
+				continue
+			}
 			return &ActiveRoute{
-				Path: path,
-				Meta: route.Meta,
-				// TODO: Variables
+				Path:      path,
+				Meta:      route.Meta,
+				Variables: variables,
 			}
 		}
 	}
