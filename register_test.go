@@ -157,19 +157,29 @@ func TestRegister(t *testing.T) {
 										},
 									},
 								},
+								{
+									Path: "/new",
+									Meta: map[string]string{
+										"title": "New",
+									},
+									Component: func() app.Composer {
+										return &testComposer{}
+									},
+								},
 							},
 						},
 					)
 					require.NoError(t, err)
-					if assert.Len(t, registeredRoutes, 8) {
+					if assert.Len(t, registeredRoutes, 9) {
 						assert.Equal(t, "/", registeredRoutes[0].Path)
 						assert.Equal(t, "/item", registeredRoutes[1].Path)
-						assert.Equal(t, "/item/:id", registeredRoutes[2].Path)
-						assert.Equal(t, "/item/:id/snapshot", registeredRoutes[3].Path)
-						assert.Equal(t, "/item/:id/status/:module", registeredRoutes[4].Path)
-						assert.Equal(t, "/page1", registeredRoutes[5].Path)
-						assert.Equal(t, "/page2", registeredRoutes[6].Path)
-						assert.Equal(t, "/page3", registeredRoutes[7].Path)
+						assert.Equal(t, "/item/new", registeredRoutes[2].Path)
+						assert.Equal(t, "/item/:id", registeredRoutes[3].Path)
+						assert.Equal(t, "/item/:id/snapshot", registeredRoutes[4].Path)
+						assert.Equal(t, "/item/:id/status/:module", registeredRoutes[5].Path)
+						assert.Equal(t, "/page1", registeredRoutes[6].Path)
+						assert.Equal(t, "/page2", registeredRoutes[7].Path)
+						assert.Equal(t, "/page3", registeredRoutes[8].Path)
 					}
 
 					t.Run("GetRoute", func(t *testing.T) {
