@@ -21,6 +21,23 @@ func (r Route) String() string {
 	return r.path
 }
 
+// CanonicalPath returns the canonical path for the route.
+//
+// This is the path with all variables replaced with a placeholder.
+func (r Route) CanonicalPath() string {
+	parts := []string{}
+	variableCount := 0
+	for i, part := range r.pathParts {
+		if variableName := r.pathPartsIndexToVariableMap[i]; variableName != "" {
+			variableCount++
+			parts = append(parts, fmt.Sprintf(":%d", variableCount))
+		} else {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, "/")
+}
+
 // Parse a path into a fully-realized route.
 func Parse(path string) (*Route, error) {
 	r := &Route{

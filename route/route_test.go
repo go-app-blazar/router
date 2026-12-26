@@ -13,6 +13,7 @@ func TestRoute(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, r)
 		assert.Equal(t, "^/$", r.Regexp())
+		assert.Equal(t, "/", r.CanonicalPath())
 
 		t.Run("Does not match empty path", func(t *testing.T) {
 			match, variables := r.Match("")
@@ -40,6 +41,7 @@ func TestRoute(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, r)
 		assert.Equal(t, "^/home/user1$", r.Regexp())
+		assert.Equal(t, "/home/user1", r.CanonicalPath())
 
 		t.Run("Does not match empty path", func(t *testing.T) {
 			match, variables := r.Match("")
@@ -67,6 +69,7 @@ func TestRoute(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, r)
 		assert.Equal(t, "^/home/([^/]+)$", r.Regexp())
+		assert.Equal(t, "/home/:1", r.CanonicalPath())
 
 		t.Run("Does not match empty path", func(t *testing.T) {
 			match, variables := r.Match("")
@@ -94,6 +97,7 @@ func TestRoute(t *testing.T) {
 		require.NoError(t, err)
 		require.NotNil(t, r)
 		assert.Equal(t, "^/home/([^/]+)/([^/]+)$", r.Regexp())
+		assert.Equal(t, "/home/:1/:2", r.CanonicalPath())
 
 		t.Run("Does not match empty path", func(t *testing.T) {
 			match, variables := r.Match("")
