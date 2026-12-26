@@ -114,7 +114,11 @@ func Register(ctx context.Context, routes ...Route) error {
 	}
 
 	slices.SortFunc(registeredRoutes, func(a, b registeredRoute) int {
-		return strings.Compare(a.Path, b.Path)
+		// Ensure that all variable paths are sorted after any similar static paths.
+		//
+		// ":" is relatively early in ASCII (it's after the numbers but before the letters).
+		// "~" is the second-to-last character in ASCII (just before "delete").
+		return strings.Compare(strings.ReplaceAll(a.ParsedRoute.CanonicalPath(), "/:", "/~"), strings.ReplaceAll(b.ParsedRoute.CanonicalPath(), "/:", "/~"))
 	})
 
 	return nil
@@ -183,7 +187,11 @@ func flattenRoutes(ctx context.Context, parentRoute internalRoute, routes ...Rou
 		output = append(output, flatRoutes...)
 	}
 	slices.SortFunc(output, func(a, b internalRoute) int {
-		return strings.Compare(a.Path, b.Path)
+		// Ensure that all variable paths are sorted after any similar static paths.
+		//
+		// ":" is relatively early in ASCII (it's after the numbers but before the letters).
+		// "~" is the second-to-last character in ASCII (just before "delete").
+		return strings.Compare(strings.ReplaceAll(a.Path, "/:", "/~"), strings.ReplaceAll(b.Path, "/:", "/~"))
 	})
 
 	return output, nil
