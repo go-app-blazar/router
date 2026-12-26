@@ -12,9 +12,10 @@ const StateRoute = "route"
 
 // ActiveRoute is the active route that is currently being displayed.
 type ActiveRoute struct {
-	Path      string
-	Meta      map[string]string
-	Variables map[string]string
+	Path          string            // The path of the route.
+	CanonicalPath string            // The canonical path of the route.
+	Meta          map[string]string // The metadata of the route.
+	Variables     map[string]string // The variables of the route.
 }
 
 // ReadVariable retrieves the requested variable from the active route and stores it in the provided value.
@@ -59,7 +60,7 @@ func GetActiveRoute(ctx app.Context) ActiveRoute {
 // GetRoute returns the appropriate route from the registered routes.
 //
 // If no matching route is found, then this returns nil.
-func GetRoute(ctx app.Context, path string) *ActiveRoute {
+func GetRoute(path string) *ActiveRoute {
 	for _, route := range registeredRoutes {
 		if route.Regexp.MatchString(path) {
 			matched, variables := route.ParsedRoute.Match(path)
@@ -67,23 +68,58 @@ func GetRoute(ctx app.Context, path string) *ActiveRoute {
 				continue
 			}
 			return &ActiveRoute{
-				Path:      path,
-				Meta:      route.Meta,
-				Variables: variables,
+				Path:          path,
+				CanonicalPath: route.ParsedRoute.CanonicalPath(),
+				Meta:          route.Meta,
+				Variables:     variables,
 			}
 		}
 	}
 	return nil
 }
 
+// GetRoute returns any routes that are children of the given path.
+func GetRouteChildren(path string) []ActiveRoute {
+	output := []ActiveRoute{}
+
+	initialRoute := GetRoute(path)
+	if initialRoute == nil {
+		return output
+	}
+
+	for _, route := range registeredRoutes {
+		if !strings.HasPrefix(route.ParsedRoute.CanonicalPath(), initialRoute.CanonicalPath+"/") {
+			continue
+		}
+		childRoute := ActiveRoute{
+			Path:      route.Path,
+			Meta:      route.Meta,
+			Variables: map[string]string{},
+		}
+		for name, value := range initialRoute.Variables {
+			childRoute.Variables[name] = value
+		}
+		var complete bool
+		childRoute.Path, complete = route.ParsedRoute.ApplyVariables(childRoute.Variables)
+		if !complete {
+			continue
+		}
+		output = append(output, childRoute)
+	}
+	return output
+}
+
 // GetAllRoutes returns the list of all registered routes.
+//
+// Deprecated: This is probably not what you want.  Use [GetStaticRoutes] instead.
 func GetAllRoutes() []ActiveRoute {
 	routes := []ActiveRoute{}
 	for _, route := range registeredRoutes {
 		routes = append(routes, ActiveRoute{
-			Path: route.Path,
-			Meta: route.Meta,
-			// TODO: Variables
+			Path:          route.Path,
+			CanonicalPath: route.ParsedRoute.CanonicalPath(),
+			Meta:          route.Meta,
+			Variables:     nil, // We will not have any variables for all routes without any context.
 		})
 	}
 	return routes
@@ -93,13 +129,14 @@ func GetAllRoutes() []ActiveRoute {
 func GetStaticRoutes() []ActiveRoute {
 	routes := []ActiveRoute{}
 	for _, route := range registeredRoutes {
-		if strings.Contains(route.Path, ":") {
+		if route.ParsedRoute.HasVariables() {
 			continue
 		}
 		routes = append(routes, ActiveRoute{
-			Path: route.Path,
-			Meta: route.Meta,
-			// TODO: Variables
+			Path:          route.Path,
+			CanonicalPath: route.ParsedRoute.CanonicalPath(),
+			Meta:          route.Meta,
+			Variables:     nil, // We will not have any variables for static routes.
 		})
 	}
 	return routes

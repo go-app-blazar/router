@@ -16,11 +16,6 @@ type Route struct {
 	pathPartsIndexToVariableMap map[int]string // This is a map of the index of the path part to the variable name.
 }
 
-// String implements the fmt.Stringer interface.
-func (r Route) String() string {
-	return r.path
-}
-
 // Parse a path into a fully-realized route.
 func Parse(path string) (*Route, error) {
 	r := &Route{
@@ -38,6 +33,28 @@ func Parse(path string) (*Route, error) {
 		}
 	}
 	return r, nil
+}
+
+// String implements the fmt.Stringer interface.
+func (r Route) String() string {
+	return r.path
+}
+
+// CanonicalPath returns the canonical path for the route.
+//
+// This is the path with all variables replaced with a placeholder.
+func (r Route) CanonicalPath() string {
+	parts := []string{}
+	variableCount := 0
+	for i, part := range r.pathParts {
+		if variableName := r.pathPartsIndexToVariableMap[i]; variableName != "" {
+			variableCount++
+			parts = append(parts, fmt.Sprintf(":%d", variableCount))
+		} else {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, "/")
 }
 
 // Match attempts to match a path to the route.
@@ -82,4 +99,31 @@ func (r Route) Regexp() string {
 	}
 	output += "$"
 	return output
+}
+
+// HasVariables returns true if the route has variables.
+func (r Route) HasVariables() bool {
+	return len(r.pathPartsIndexToVariableMap) > 0
+}
+
+// ApplyVariables applies the given variables to the route and returns a new path.
+//
+// If the route is incomplete (if we need more variables), then this will return false, as well.
+func (r Route) ApplyVariables(variables map[string]string) (newPath string, complete bool) {
+	complete = true
+
+	parts := []string{}
+	for i, part := range r.pathParts {
+		if variableName := r.pathPartsIndexToVariableMap[i]; variableName != "" {
+			if variableValue, ok := variables[variableName]; ok {
+				parts = append(parts, variableValue)
+			} else {
+				parts = append(parts, fmt.Sprintf(":%s", variableName))
+				complete = false
+			}
+		} else {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, "/"), complete
 }

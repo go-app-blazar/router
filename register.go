@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/go-app-blazar/router/route"
@@ -51,11 +52,23 @@ func Register(ctx context.Context, routes ...Route) error {
 		return fmt.Errorf("could not flatten routes: %w", err)
 	}
 
+	pathMap := map[string]bool{}
+	regexpMap := map[string]bool{}
+	for _, registeredRoute := range registeredRoutes {
+		pathMap[registeredRoute.ParsedRoute.CanonicalPath()] = true
+		regexpMap[registeredRoute.Regexp.String()] = true
+	}
+
 	for _, r := range flatRoutes {
 		parsedRoute, err := route.Parse(r.Path)
 		if err != nil {
 			return fmt.Errorf("could not parse route %q: %w", r.Path, err)
 		}
+
+		if pathMap[parsedRoute.CanonicalPath()] {
+			return fmt.Errorf("route %q already registered (canonical path check)", r.Path)
+		}
+
 		compiledRegexp, err := regexp.Compile(parsedRoute.Regexp())
 		if err != nil {
 			return fmt.Errorf("could not compile route %q: %w", r.Path, err)
@@ -63,6 +76,11 @@ func Register(ctx context.Context, routes ...Route) error {
 		if debugRegister {
 			slog.DebugContext(ctx, "Registering route.", "path", r.Path, "compiledRegexp", compiledRegexp.String())
 		}
+
+		if regexpMap[compiledRegexp.String()] {
+			return fmt.Errorf("route %q already registered (regexp check)", r.Path)
+		}
+
 		newRegisteredRoute := registeredRoute{
 			Path:   r.Path,
 			Regexp: compiledRegexp,
@@ -87,9 +105,18 @@ func Register(ctx context.Context, routes ...Route) error {
 			Meta:        r.Meta,
 			ParsedRoute: *parsedRoute,
 		}
+
 		registeredRoutes = append(registeredRoutes, newRegisteredRoute)
+		pathMap[parsedRoute.CanonicalPath()] = true
+		regexpMap[compiledRegexp.String()] = true
+
 		app.RouteWithRegexp(parsedRoute.Regexp(), newRegisteredRoute.Component)
 	}
+
+	slices.SortFunc(registeredRoutes, func(a, b registeredRoute) int {
+		return strings.Compare(a.Path, b.Path)
+	})
+
 	return nil
 }
 
@@ -155,6 +182,9 @@ func flattenRoutes(ctx context.Context, parentRoute internalRoute, routes ...Rou
 		}
 		output = append(output, flatRoutes...)
 	}
+	slices.SortFunc(output, func(a, b internalRoute) int {
+		return strings.Compare(a.Path, b.Path)
+	})
 
 	return output, nil
 }
