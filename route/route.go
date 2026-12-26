@@ -16,6 +16,25 @@ type Route struct {
 	pathPartsIndexToVariableMap map[int]string // This is a map of the index of the path part to the variable name.
 }
 
+// Parse a path into a fully-realized route.
+func Parse(path string) (*Route, error) {
+	r := &Route{
+		path:                        path,
+		pathParts:                   strings.Split(path, "/"),
+		pathPartsIndexToVariableMap: map[int]string{},
+	}
+	for i, part := range r.pathParts {
+		if strings.HasPrefix(part, ":") {
+			variable := part[1:]
+			if variable == "" {
+				return nil, fmt.Errorf("invalid variable path: %s", part)
+			}
+			r.pathPartsIndexToVariableMap[i] = variable
+		}
+	}
+	return r, nil
+}
+
 // String implements the fmt.Stringer interface.
 func (r Route) String() string {
 	return r.path
@@ -36,25 +55,6 @@ func (r Route) CanonicalPath() string {
 		}
 	}
 	return strings.Join(parts, "/")
-}
-
-// Parse a path into a fully-realized route.
-func Parse(path string) (*Route, error) {
-	r := &Route{
-		path:                        path,
-		pathParts:                   strings.Split(path, "/"),
-		pathPartsIndexToVariableMap: map[int]string{},
-	}
-	for i, part := range r.pathParts {
-		if strings.HasPrefix(part, ":") {
-			variable := part[1:]
-			if variable == "" {
-				return nil, fmt.Errorf("invalid variable path: %s", part)
-			}
-			r.pathPartsIndexToVariableMap[i] = variable
-		}
-	}
-	return r, nil
 }
 
 // Match attempts to match a path to the route.
@@ -99,4 +99,31 @@ func (r Route) Regexp() string {
 	}
 	output += "$"
 	return output
+}
+
+// HasVariables returns true if the route has variables.
+func (r Route) HasVariables() bool {
+	return len(r.pathPartsIndexToVariableMap) > 0
+}
+
+// ApplyVariables applies the given variables to the route and returns a new path.
+//
+// If the route is incomplete (if we need more variables), then this will return false, as well.
+func (r Route) ApplyVariables(variables map[string]string) (newPath string, complete bool) {
+	complete = true
+
+	parts := []string{}
+	for i, part := range r.pathParts {
+		if variableName := r.pathPartsIndexToVariableMap[i]; variableName != "" {
+			if variableValue, ok := variables[variableName]; ok {
+				parts = append(parts, variableValue)
+			} else {
+				parts = append(parts, fmt.Sprintf(":%s", variableName))
+				complete = false
+			}
+		} else {
+			parts = append(parts, part)
+		}
+	}
+	return strings.Join(parts, "/"), complete
 }

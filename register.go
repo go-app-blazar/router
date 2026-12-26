@@ -112,6 +112,11 @@ func Register(ctx context.Context, routes ...Route) error {
 
 		app.RouteWithRegexp(parsedRoute.Regexp(), newRegisteredRoute.Component)
 	}
+
+	slices.SortFunc(registeredRoutes, func(a, b registeredRoute) int {
+		return strings.Compare(a.Path, b.Path)
+	})
+
 	return nil
 }
 
