@@ -46,19 +46,27 @@ type registeredRoute struct {
 var registeredRoutes []registeredRoute
 
 // Register the various routes.
+//
+// If this returns an error, then no routes were actually registered.
 func Register(ctx context.Context, routes ...Route) error {
 	flatRoutes, err := flattenRoutes(ctx, internalRoute{}, routes...)
 	if err != nil {
 		return fmt.Errorf("could not flatten routes: %w", err)
 	}
 
-	pathMap := map[string]bool{}
-	regexpMap := map[string]bool{}
+	pathMap := map[string]bool{}   // This keeps track of which paths have already been registered.
+	regexpMap := map[string]bool{} // This keeps track of which regular expressions have already been registered.
+	// Add in all of the routes that have already been registered.
 	for _, registeredRoute := range registeredRoutes {
 		pathMap[registeredRoute.ParsedRoute.CanonicalPath()] = true
 		regexpMap[registeredRoute.Regexp.String()] = true
 	}
 
+	// Build the list of new routes to register.
+	//
+	// This way, we can detect any possible failures and conflicts before actually registering the routes.
+	// If this returns an error, then no routes were actually registered.
+	var newRegisteredRoutes []registeredRoute
 	for _, r := range flatRoutes {
 		parsedRoute, err := route.Parse(r.Path)
 		if err != nil {
@@ -110,7 +118,12 @@ func Register(ctx context.Context, routes ...Route) error {
 		pathMap[parsedRoute.CanonicalPath()] = true
 		regexpMap[compiledRegexp.String()] = true
 
-		app.RouteWithRegexp(parsedRoute.Regexp(), newRegisteredRoute.Component)
+		newRegisteredRoutes = append(newRegisteredRoutes, newRegisteredRoute)
+	}
+
+	// Actually register the new routes.
+	for _, newRegisteredRoute := range newRegisteredRoutes {
+		app.RouteWithRegexp(newRegisteredRoute.ParsedRoute.Regexp(), newRegisteredRoute.Component)
 	}
 
 	slices.SortFunc(registeredRoutes, func(a, b registeredRoute) int {
