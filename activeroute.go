@@ -82,13 +82,23 @@ func GetRoute(path string) *ActiveRoute {
 func GetRouteChildren(path string) []ActiveRoute {
 	output := []ActiveRoute{}
 
-	initialRoute := GetRoute(path)
-	if initialRoute == nil {
-		return output
+	initialRoute := ActiveRoute{}
+	if path != "" {
+		matchedRoute := GetRoute(path)
+		if matchedRoute == nil {
+			return output
+		}
+		initialRoute = *matchedRoute
 	}
 
 	for _, route := range registeredRoutes {
-		if !strings.HasPrefix(route.ParsedRoute.CanonicalPath(), initialRoute.CanonicalPath+"/") {
+		initialPath := initialRoute.CanonicalPath
+		if initialPath == "/" {
+			initialPath = ""
+		}
+
+		pathPrefix := initialPath + "/"
+		if !strings.HasPrefix(route.ParsedRoute.CanonicalPath(), pathPrefix) || route.ParsedRoute.CanonicalPath() == initialRoute.CanonicalPath {
 			continue
 		}
 		childRoute := ActiveRoute{
