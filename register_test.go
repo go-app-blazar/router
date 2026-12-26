@@ -192,6 +192,23 @@ func TestRegister(t *testing.T) {
 								assert.Empty(t, routes)
 							})
 						})
+						t.Run("Root route", func(t *testing.T) {
+							route := GetRoute("/")
+							require.NotNil(t, route)
+							assert.Equal(t, "/", route.Path)
+							assert.Empty(t, route.Variables)
+
+							t.Run("GetRouteChildren", func(t *testing.T) {
+								routes := GetRouteChildren("/")
+								if assert.Len(t, routes, 5) {
+									assert.Equal(t, "/item", routes[0].Path)
+									assert.Equal(t, "/item/new", routes[1].Path)
+									assert.Equal(t, "/page1", routes[2].Path)
+									assert.Equal(t, "/page2", routes[3].Path)
+									assert.Equal(t, "/page3", routes[4].Path)
+								}
+							})
+						})
 						t.Run("Static route", func(t *testing.T) {
 							route := GetRoute("/page1")
 							require.NotNil(t, route)
@@ -216,6 +233,19 @@ func TestRegister(t *testing.T) {
 									assert.Equal(t, map[string]string{"id": "123"}, routes[0].Variables)
 								}
 							})
+						})
+					})
+					t.Run("GetRouteChildren", func(t *testing.T) {
+						t.Run("No path", func(t *testing.T) {
+							routes := GetRouteChildren("")
+							if assert.Len(t, routes, 6) {
+								assert.Equal(t, "/", routes[0].Path)
+								assert.Equal(t, "/item", routes[1].Path)
+								assert.Equal(t, "/item/new", routes[2].Path)
+								assert.Equal(t, "/page1", routes[3].Path)
+								assert.Equal(t, "/page2", routes[4].Path)
+								assert.Equal(t, "/page3", routes[5].Path)
+							}
 						})
 					})
 				})
